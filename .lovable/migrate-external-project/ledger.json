@@ -1,0 +1,9 @@
+[
+  {"capability":"code: single-file game (home, story, mini-games, cards, wishing tree, grown-ups area)","source":"index.html","outcome":"migrate as static game under public/game, shown full-screen at /","status":"migrated","next_action":"none"},
+  {"capability":"assets: font, music, character art embedded as base64","source":"index.html","outcome":"extracted to public/game/assets","status":"migrated","next_action":"none"},
+  {"capability":"records: progress, settings, wishes in browser localStorage","source":"index.html","outcome":"unchanged, per device; no database or accounts in source","status":"migrated","next_action":"none"},
+  {"capability":"auth / authorization / external providers / endpoints / schedules / secrets","source":"none detected","outcome":"not applicable","status":"n/a","next_action":"none"},
+  {"capability":"install to home screen","source":"manifest.webmanifest, icons","outcome":"manifest + icons at site root; in-game install button reads the prompt from the host page","status":"migrated","next_action":"verify on a phone after publishing"},
+  {"capability":"offline play (service worker)","source":"sw.js, offline.html","outcome":"not carried over yet; hand-written worker is unsafe in previews","status":"pending","next_action":"rebuild with vite-plugin-pwa if the user wants offline play"},
+  {"capability":"download a single-file copy","source":"dlCopy in index.html","outcome":"button removed: the game is no longer one file","status":"removed","next_action":"user to confirm it is not needed"}
+]

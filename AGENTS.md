@@ -28,3 +28,10 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Land of Stick game
+- The game is a vanilla JS app in `public/game/` (`index.html`, `game.css`, `game.js`, `assets/`), shown by a full-screen same-origin iframe in `src/routes/index.tsx`. Why: imported from a single-file app; a React rewrite would risk breaking finished games.
+- Edit `game.js`/`game.css` with targeted replacements (lines are long, some hold inline data); never re-inline binary assets as base64 — add files under `public/game/assets/` and reference them in the `IMG` map.
+- Player progress stays in localStorage (`stick*`, `twMemory` keys); do not rename keys.
+- No service worker is registered. Offline support, if added, goes through the `pwa` skill (vite-plugin-pwa), not a hand-written `sw.js`.
+- Book source material is by Tom Drews (stickland.com); keep character names and story facts consistent with the book.

@@ -81,21 +81,40 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Lovable App" },
-      { name: "description", content: "Lovable Generated Project" },
-      { name: "author", content: "Lovable" },
-      { property: "og:title", content: "Lovable App" },
-      { property: "og:description", content: "Lovable Generated Project" },
+      { title: "The Land of Stick: Adventure App" },
+      {
+        name: "description",
+        content:
+          "The Land of Stick: a children's adventure app with stories, games and a wishing tree.",
+      },
+      { name: "author", content: "Tom Drews" },
+      { name: "theme-color", content: "#0057A8" },
+      { name: "mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-title", content: "Land of Stick" },
+      { property: "og:title", content: "The Land of Stick: Adventure App" },
+      {
+        property: "og:description",
+        content:
+          "The Land of Stick: a children's adventure app with stories, games and a wishing tree.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:site", content: "@Lovable" },
     ],
     links: [
       {
         rel: "stylesheet",
         href: appCss,
       },
-      { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
+      { rel: "icon", href: "/favicon.png", type: "image/png", sizes: "32x32" },
+      { rel: "apple-touch-icon", href: "/icons/apple-touch-icon.png", sizes: "180x180" },
+      { rel: "manifest", href: "/manifest.webmanifest" },
+    ],
+    scripts: [
+      {
+        // Keeps the browser's install prompt so the game's Install button can use it.
+        children:
+          'window.__bip=null;window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();window.__bip=e;});',
+      },
     ],
   }),
   shellComponent: RootShell,

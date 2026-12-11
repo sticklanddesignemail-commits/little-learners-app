@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0057A8">
+<meta name="robots" content="noindex">
+<title>The Land of Stick: Adventure App</title>
+<link rel="preload" href="assets/advert.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="game.css">
+</head>
+<body>
+<div id="rot" role="alert"><svg viewBox="0 0 150 150" aria-hidden="true"><g class="tn"><rect x="52" y="22" width="46" height="86" rx="9" fill="#fff" stroke="#000" stroke-width="5"/><rect x="60" y="34" width="30" height="50" rx="3" fill="#FFE600"/><circle cx="75" cy="96" r="4" fill="#000"/><path d="M98 90c14-6 26 2 30 16 3 12-4 24-14 28-10 3-22-2-26-12" fill="#fff" stroke="#000" stroke-width="5" stroke-linecap="round"/><path d="M104 96l12-6M106 106l14-4M104 116l14 0" stroke="#000" stroke-width="4" stroke-linecap="round"/></g></svg><div>Please turn your device sideways</div></div>
+<audio id="bgm" loop src="assets/bgm.mp3"></audio>
+<main id="app"></main>
+<div id="gt" hidden></div>
+<div id="cd" hidden></div>
+<button class="ctl" id="bk" aria-label="Back" style="background:#FFE600"><svg viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/><path d="M8 12h13"/></svg></button>
+<button class="ctl" id="rt" aria-label="Try again" hidden><svg viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/></svg></button>
+<button class="ctl" id="nx" aria-label="Next" hidden><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/><path d="M3 12h13"/></svg></button>
+<button class="ctl" id="par" aria-label="For grown-ups"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/></svg></button>
+<script src="game.js"></script>
+</body>
+</html>
