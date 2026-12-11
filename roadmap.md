@@ -1,6 +1,12 @@
 # Roadmap
 - [x] Bring the existing Land of Stick game into the project
-- [ ] Look and feel polish (colors, pictures, animations)
-- [ ] Better fit on phones
-- [ ] New games — waiting on the user's ideas
+- [ ] Age choice screen (3–4, 5–6, 7–8) shared by every game, changeable in the grown-ups area
+- [ ] Voice instructions in every game: start, mistakes, wins, repeat button, voice and music volume
+- [ ] Games menu with the 8 series (30 games each)
+- [ ] New series: Stretch Long Arms Adventure, Monster Forest Crossing, Forest Dogs Stilt Challenge, Balloon Heads Balloon Rescue
+- [ ] Story Mode: 10 chapters x 5 stages
+- [ ] Wags: Sky Jump — longer, more varied courses, stars spread through the whole level
+- [ ] Better backgrounds in every game (sun, clouds, trees, grass; soft colours)
+- [ ] A third, harder setting for ages 7–8 in the older games (Stick, Big Feet, Wags, Twiggles)
 - [ ] Offline play — rebuild if the user wants it (previous version had it)
+- [ ] "five revisions" message listed only two (backgrounds, Wags) — ask for the other three
