@@ -1603,19 +1603,26 @@ var SFX={
 /* ---------- the 30 levels ---------- */
 function rng(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
 /* furthest sideways Wags can travel while rising dy and landing on a branch dy above (in 400-px-wide level units, with a safety factor) */
-function reachX(dy){var q=VJ*VJ-2*GRAV*dy,T=(VJ+Math.sqrt(Math.max(0,q)))/GRAV;return MAXV*T*.7;}
+function reachX(dy,vj){vj=vj||VJ;var q=vj*vj-2*GRAV*dy,T=(vj+Math.sqrt(Math.max(0,q)))/GRAV;return MAXV*T*.7;}
+var SPRING=1.35,GONE=300;
 var PATS=[0,1,2,3,4,5];
 function genLevel(n,ez){
  var key=n+(ez?'e':'n');if(cache[key])return cache[key];
  var r=rng(7000+n*131),w=worldOf(n),i5=(n-1)%PER,d=(n-1)/(NL-1);
  function R(a,b){return a+(b-a)*r();}
- var cnt=Math.max(NSTAR,8+Math.round(d*14)+(n%3)),gmin=(80+d*50)*(ez?.88:1),gmax=(96+d*50)*(ez?.88:1),wBase=(150-d*68)*(ez?1.2:1);
- var dxMax=(88+d*58),m=10,x=200,y=0,dirn=r()<.5?-1:1,run=2,plats=[],k,mvChance=ez?0:[0,0,0,.1,.18,.24][w];
+ /* a long course: 24 branches in level 1, about 70 in level 30. Every bounce takes a little over a second. */
+ var cnt=Math.round((24+d*46+(n%3)*2)*(ez?.72:1)),gmin=(84+d*44)*(ez?.88:1),gmax=(100+d*46)*(ez?.88:1),wBase=(150-d*70)*(ez?1.2:1);
+ var dxMax=(88+d*58),m=10,x=200,y=0,dirn=r()<.5?-1:1,run=2,plats=[],k;
+ /* what each world may build its sections from, and how the branches may be laid out. Later worlds mix more of both. */
+ var FEAT=[['plain','cone','plain'],['move','cone','plain','move'],['crumble','move','cone','gate'],['spring','cross','crumble','move'],['cross','gate','spring','crumble','move'],['cross','gate','spring','crumble','move','cross']][w];
+ var PW=[[0,0,2],[0,1,2],[1,2,3],[2,3,1],[0,1,2,3],[1,2,3,4]][w];
+ var q=(ez?.3:.42)+d*.3,sec=-1,left=0,feat='plain',pat=0;
  plats.push({x:200,y:0,w:Math.min(230,wBase+60),t:'n',main:1});
  for(k=1;k<=cnt;k++){
-  var dy=R(gmin,gmax),cap=Math.min(dxMax,reachX(dy)/1.15*.85),dx,pat=w;
-  if(w===4)pat=[0,1,2,3][Math.floor(r()*4)];
-  if(w===5)pat=[1,2,3,4][Math.floor(r()*4)];
+  if(left--<=0){left=Math.floor(R(4,7))-1;sec++;feat=(n===1||k<4)?'plain':FEAT[(sec+i5+Math.floor(r()*2))%FEAT.length];pat=PW[Math.floor(r()*PW.length)];}
+  var prev=plats[plats.length-1],spr=prev.t==='s';
+  var dy=spr?R(215,245):R(gmin,gmax),cap=Math.min(dxMax,reachX(dy,spr?VJ*SPRING:VJ)/1.15*.85),dx;
+  if(spr)cap=Math.min(cap,70);
   if(pat===0){dirn=-dirn;dx=R(.25,.8)*cap*dirn;}
   else if(pat===1){dirn=-dirn;dx=R(.6,1)*cap*dirn;}
   else if(pat===2){if(run--<=0){dirn=-dirn;run=Math.floor(R(2,5));}dx=R(.5,.9)*cap*dirn;}
@@ -1626,26 +1633,43 @@ function genLevel(n,ez){
   nx=clamp(nx,wd/2+m,400-wd/2-m);
   y-=dy;x=nx;
   var p={x:x,y:y,w:wd,t:'n',main:1};
-  if(k>=3&&k<cnt&&r()<mvChance){p.t='m';p.rg=24+d*16;p.sp=.016+d*.006;p.ph=R(0,TAU);p.cx=clamp(x,wd/2+m+p.rg,400-wd/2-m-p.rg);p.x=p.cx;x=p.cx;}
+  if(k>=3&&k<cnt-1&&r()<q){
+   if(feat==='move'&&!spr){p.t='m';p.rg=24+d*16;p.sp=.016+d*.006;p.ph=R(0,TAU);p.cx=clamp(x,wd/2+m+p.rg,400-wd/2-m-p.rg);p.x=p.cx;x=p.cx;}
+   else if(feat==='crumble'&&!spr&&prev.t!=='c')p.t='c';
+   else if(feat==='spring'&&prev.t==='n'&&k<cnt-3){p.t='s';p.w=Math.max(p.w,92);}
+   else if(feat==='cone'||feat==='gate'||feat==='cross')p.hz=feat;
+  }
   plats.push(p);
  }
  /* the goal: a wide branch at the top beside the Wishing Tree */
  var gy=y-(gmin+gmax)/2,gx=clamp(x+R(-1,1)*Math.min(dxMax,90),135,265);
  plats.push({x:gx,y:gy,w:250,t:'g',main:1});
+ /* prickly pine cones. They sit beside a landing branch, or sway across the gap below it, so there is always a clear way past. */
+ var haz=[];
+ plats.forEach(function(p,i){if(!p.hz)return;var a=plats[i-1];
+  if(p.hz==='cross'){if(a.t==='s'||ez&&w<5)p.hz='cone';else{if(a.t==='c')a.t='n';var mid=(a.x+p.x)/2,amp=Math.max(Math.abs(p.x-a.x)/2+50,90);mid=clamp(mid,amp+18,400-amp-18);if(mid!==mid||amp>180)p.hz='cone';else{haz.push({x:mid,y:a.y-R(88,118),t:'x',amp:amp,sp:.02+d*.012,ph:R(0,TAU)});return;}}}
+  var sides=p.hz==='gate'?[-1,1]:[r()<.5?-1:1];
+  sides.forEach(function(sd,j){var off=p.w/2+(p.t==='m'?p.rg:0)+R(50,66),hx=p.x+sd*off;if(hx<16||hx>384){if(j||sides.length>1)return;hx=p.x-sd*off;if(hx<16||hx>384)return;}haz.push({x:hx,y:p.y-R(34,58),t:'k'});});});
+ /* a side branch next to route branch i: reachable, and never a dead end */
+ function sideOf(i,wide){var p=plats[i],nx=plats[i+1];if(!nx||p.t==='g')return null;var s=r()<.5?-1:1,ew=Math.max(60,wBase*(wide||.8)),ex=p.x+s*(p.w*.5+R(55,95)),ey=p.y+R(-22,22);
+  if(ex<ew/2+m||ex>400-ew/2-m)ex=p.x-s*(p.w*.5+R(55,95));if(ex<ew/2+m||ex>400-ew/2-m)return null;
+  var ddy=ey-nx.y;if(ddy<40||ddy>135)return null;if(Math.abs(nx.x-ex)>Math.min(dxMax,reachX(ddy)/1.15*.8))return null;
+  var bad=haz.some(function(h){return Math.abs(h.x-ex)<ew/2+44+(h.amp||0)&&Math.abs(h.y-ey)<80;});if(bad)return null;
+  return {x:ex,y:ey,w:ew,t:'n',main:0};}
  /* a few extra branches so early levels feel roomy (they never block the route) */
- var extra=[],pc=[.5,.38,.26,.14,.08,0][w];
- plats.forEach(function(p,i){if(i<1||p.t==='g'||r()>pc)return;var s=r()<.5?-1:1,ex=p.x+s*(p.w*.5+R(55,95)),ew=Math.max(56,wBase*.8),ey=p.y+R(-22,22),nx=plats[i+1];
-  if(ex<ew/2+m||ex>400-ew/2-m)ex=p.x-s*(p.w*.5+R(55,95));if(ex<ew/2+m||ex>400-ew/2-m)return;
-  /* an extra branch must never be a dead end: the next route branch has to stay within easy reach of it */
-  var ddy=ey-nx.y;if(ddy<40||ddy>135)return;if(Math.abs(nx.x-ex)>Math.min(dxMax,reachX(ddy)/1.15*.8))return;
-  extra.push({x:ex,y:ey,w:ew,t:'n',main:0});});
- var all=plats.concat(extra);
-  /* ten stars on the route, evenly spread, one per branch, never on the first or the goal branch */
- var sts=[],i,prev=0,ids=[];
- for(i=0;i<NSTAR;i++){var idx=1+Math.round((cnt-1)*(i+.5)/NSTAR);idx=clamp(idx,1,cnt);if(idx<=prev)idx=prev+1;ids.push(idx);prev=idx;}
- for(i=NSTAR-1;i>=0;i--){var lim=cnt-(NSTAR-1-i);if(ids[i]>lim)ids[i]=lim;}
- for(i=0;i<NSTAR;i++){var q=plats[ids[i]];sts.push({x:q.x,y:q.y-46,pi:ids[i]});}
- var L={n:n,w:w,plats:all,path:plats,stars:sts,goalY:gy,top:Math.round(-gy)};
+ var extra=[],pc=[.34,.26,.18,.1,.06,0][w];
+ plats.forEach(function(p,i){if(i<1||p.t==='g'||r()>pc)return;var e=sideOf(i);if(e)extra.push(e);});
+ /* ten stars spread along the whole course: some above a branch, some out on a side branch, some hanging in the air beside the way up */
+ var sts=[],i,prevI=0,ids=[],last=cnt-4;
+ for(i=0;i<NSTAR;i++){var idx=2+Math.round((last-2)*(i+.5)/NSTAR);if(idx<=prevI)idx=prevI+1;ids.push(idx);prevI=idx;}
+ var pAir=ez?[0,.1,.15,.2,.25,.3][w]:[.1,.25,.32,.4,.45,.5][w],pSide=[.15,.2,.22,.25,.28,.3][w];
+ for(i=0;i<NSTAR;i++){var b=plats[ids[i]],u=r(),st=null;
+  if(n>1&&u<pSide){var e2=sideOf(ids[i],1);if(e2){extra.push(e2);st={x:e2.x,y:e2.y-46,pi:ids[i]};}}
+  else if(n>1&&u<pSide+pAir&&b.t==='n'&&!plats[ids[i]+1].hz){var sd2=r()<.5?-1:1,ax=b.x+sd2*R(46,92);if(ax<24||ax>376)ax=b.x-sd2*R(46,92);var ay=b.y-R(104,150);
+   if(ax>=24&&ax<=376&&!haz.some(function(h){return Math.abs(h.x-ax)<70+(h.amp||0)&&Math.abs(h.y-ay)<70;}))st={x:ax,y:ay,pi:ids[i],air:1};}
+  if(!st){st={x:b.t==='m'?b.cx:b.x,y:b.y-46,pi:ids[i]};b.star=1;}
+  sts.push(st);}
+ var L={n:n,w:w,plats:plats.concat(extra),path:plats,stars:sts,haz:haz,goalY:gy,top:Math.round(-gy)};
  cache[key]=L;return L;
 }
 /* ---------- the world look (the book's blue skies, white clouds, green pines with brown trunks) ---------- */
@@ -1658,34 +1682,50 @@ var TH=[{sky:['#00AEEF','#CDEFFB'],far:'#a9dcc8',farT:'#d8c3a3',near:'#006B3F',t
 /* ---------- simulation (no drawing in here) ---------- */
 function build(n,ez,Wd){
  var L=genLevel(n,ez),y0=H-70,f=Wd/400,pl=[],i;
- L.plats.forEach(function(p){var o={x:p.x*f,y:y0+p.y,w:p.w,t:p.t,main:p.main,sq:0};if(p.t==='m'){o.cx=p.cx*f;o.rg=p.rg;o.sp=p.sp;o.ph=p.ph;}pl.push(o);});
+ L.plats.forEach(function(p){var o={x:p.x*f,y:y0+p.y,w:p.w,t:p.t,main:p.main,sq:0,gone:0,star:p.star?1:0};if(p.t==='m'){o.cx=p.cx*f;o.rg=p.rg;o.sp=p.sp;o.ph=p.ph;}pl.push(o);});
  var sts=L.stars.map(function(s){return {x:s.x*f,y:y0+s.y,got:0,ph:Math.random()*TAU,pi:s.pi};});
+ var haz=L.haz.map(function(h){var x=h.x*f,o={x:x,y:y0+h.y,t:h.t,cx:x};if(h.t==='x'){o.amp=Math.min(h.amp,x-18,Wd-18-x);o.sp=h.sp;o.ph=h.ph;}return o;});
  var path=pl.filter(function(p){return p.main;});
- var goalY=y0+L.goalY;
- return {n:n,ez:ez,W:Wd,L:L,plats:pl,path:path,stars:sts,goal:path[path.length-1],cam:0,minCam:goalY-H*.52,wx:path[0].x,wy:y0,vx:0,vy:0,face:1,faceS:1,state:'ready',rt:0,t:0,got:0,sqT:0,tilt:0,evs:[],fx:[],winT:0,lostT:0,hint:0,hintT:0,msgT:0,blinkT:0,last:0,flash:0};
+ var goalY=y0+L.goalY,lives=ez?0:3;
+ return {n:n,ez:ez,W:Wd,L:L,plats:pl,path:path,stars:sts,haz:haz,goal:path[path.length-1],cam:0,minCam:goalY-H*.52,wx:path[0].x,wy:y0,vx:0,vy:0,face:1,faceS:1,state:'ready',rt:0,t:0,got:0,sqT:0,tilt:0,evs:[],fx:[],winT:0,lostT:0,hint:0,hintT:0,msgT:0,blinkT:0,last:0,flash:0,lives:lives,maxL:lives,safe:0,stun:0,y0:y0};
 }
 function step(s,k,want){
  var i,p,oy;s.t+=k;
  if(s.state==='ready'){s.rt+=k;if(s.rt>=38){s.state='play';s.vy=-VJ;s.evs.push('jump');}return;}
  if(s.state==='win'||s.state==='short'){s.winT+=k;s.vx*=Math.pow(.8,k);return;}
  if(s.state==='lost'){s.lostT+=k;s.vy+=GRAV*k;s.wy+=s.vy*k;return;}
- for(i=0;i<s.plats.length;i++){p=s.plats[i];if(p.t==='m')p.x=p.cx+Math.sin(s.t*p.sp+p.ph)*p.rg;if(p.sq>0)p.sq-=k;}
- if(want){s.vx+=want*ACC*k;s.vx=clamp(s.vx,-MAXV,MAXV);s.face=want;}else s.vx*=Math.pow(FRIC,k);
+ for(i=0;i<s.plats.length;i++){p=s.plats[i];if(p.t==='m')p.x=p.cx+Math.sin(s.t*p.sp+p.ph)*p.rg;if(p.sq>0)p.sq-=k;if(p.gone>0)p.gone-=k;}
+ for(i=0;i<s.haz.length;i++){p=s.haz[i];if(p.t==='x')p.x=p.cx+Math.sin(s.t*p.sp+p.ph)*p.amp;}
+ if(s.stun>0)s.stun-=k;
+ if(want&&s.stun<=22){s.vx+=want*ACC*k;s.vx=clamp(s.vx,-MAXV,MAXV);s.face=want;}else s.vx*=Math.pow(FRIC,k);
  s.wx+=s.vx*k;if(s.wx<-14)s.wx=s.W+14;else if(s.wx>s.W+14)s.wx=-14;
  oy=s.wy;s.vy+=GRAV*k;s.wy+=s.vy*k;
  if(s.vy>0){
   for(i=0;i<s.plats.length;i++){p=s.plats[i];
-   if(oy<=p.y+2&&s.wy>=p.y-2&&Math.abs(s.wx-p.x)<p.w/2+12){
+   if(p.gone<=0&&oy<=p.y+2&&s.wy>=p.y-2&&Math.abs(s.wx-p.x)<p.w/2+12){
     s.wy=p.y;p.sq=10;s.sqT=9;s.last=i;
     if(p.t==='g'){s.vy=0;s.winT=0;if(s.got>=NSTAR){s.state='win';s.evs.push('win');}else{s.state='short';s.evs.push('short');}}
-    else{s.vy=-VJ;s.evs.push('land');s.evs.push('jump');}
+    else{s.vy=p.t==='s'?-VJ*SPRING:-VJ;s.evs.push(p.t==='s'?'spring':'land');s.evs.push('jump');
+     if(p.t==='c'){p.gone=GONE;s.evs.push('crack');}else s.safe=i;}
     s.landX=p.x;s.landY=p.y;break;}
   }
  }
- for(i=0;i<s.stars.length;i++){var t=s.stars[i];if(!t.got&&Math.abs(t.x-s.wx)<38&&Math.abs(t.y-(s.wy-36))<40){t.got=1;s.got++;s.evs.push('star');s.sx=t.x;s.sy=t.y;}}
+ /* a prickly pine cone bumps Wags back down; it never hurts him */
+ if(s.stun<=0)for(i=0;i<s.haz.length;i++){p=s.haz[i];if(Math.abs(p.x-s.wx)<32&&Math.abs(p.y-(s.wy-34))<38){s.vy=Math.max(s.vy,3.5);s.vx=(s.wx<p.x?-1:1)*4;s.stun=40;s.evs.push('bump');s.sx=p.x;s.sy=p.y;break;}}
+ for(i=0;i<s.stars.length;i++){var t=s.stars[i];if(t.got||t.dead)continue;
+  if(Math.abs(t.x-s.wx)<38&&Math.abs(t.y-(s.wy-36))<40){t.got=1;s.got++;s.evs.push('star');s.sx=t.x;s.sy=t.y;}
+  /* a star left behind flies up to a branch further on, so the level can always still be finished */
+  else if(t.y>s.cam+H+34){var j,tg=null;for(j=1;j<s.path.length-1;j++){p=s.path[j];if(p.y<s.cam-30&&!p.star&&p.t!=='m'){tg=p;break;}}
+   if(tg){tg.star=1;t.x=tg.x;t.y=tg.y-46;s.evs.push('moved');}else t.dead=1;}}
  var tgt=s.wy-H*.42;if(tgt<s.cam)s.cam=Math.max(s.minCam,tgt);
  if(s.sqT>0)s.sqT-=k;
- if(s.wy>s.cam+H+70){s.state='lost';s.lostT=0;s.vy=0;s.evs.push('fall');}
+ if(s.wy>s.cam+H+70){
+  s.evs.push('fall');
+  if(s.maxL){s.lives--;if(s.lives<=0){s.state='lost';s.lostT=0;s.vy=0;return;}}
+  /* back to the last sturdy branch Wags stood on, with every star he has found */
+  p=s.plats[s.safe];for(i=0;i<s.plats.length;i++)s.plats[i].gone=0;
+  s.wx=p.x;s.wy=p.y;s.vx=0;s.vy=0;s.stun=0;s.state='ready';s.rt=0;if(p.y>s.cam+H-110)s.cam=p.y-H*.7;s.evs.push('back');
+ }
 }
 /* ---------- drawing helpers (bold black outlines and flat colours, like the book) ---------- */
 function rr(x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath();}
@@ -1710,6 +1750,7 @@ function drawWags(x,y,s){
   tilt=clamp(s.vx*.04,-.2,.2)+(s.vy>1?.05*s.face:-.04*s.face);
   if(s.sqT>0){var z=s.sqT/9;sx=1+.2*z;sy=1-.2*z;}                    /* soft squash when landing */
  }
+ if(s.stun>0){tilt+=Math.sin(s.t*.9)*.18;}
  c.save();c.translate(x,y+yo);c.rotate(tilt);c.scale(s.faceS*sx,sy);c.drawImage(WIMG,-w/2,-h+6,w,h);c.restore();
 }
 /* ---------- scenery ---------- */
@@ -1724,12 +1765,24 @@ function drawBG(){
 function drawPlat(p){
  var y=p.y-st.cam,x=p.x,w=p.w;if(y<-70||y>H+60)return;
  var T=TH[st.L.w],sq=p.sq>0?Math.sin(p.sq/10*3.14)*3:0,left=x<W/2;
+ c.lineWidth=4;c.strokeStyle='#000';
+ if(p.gone>0){var gr=1-p.gone/GONE;c.save();c.globalAlpha=.25+.35*gr;c.setLineDash([7,7]);rr(x-w/2,y-8,w,17,8);c.stroke();c.restore();return;}
  c.save();c.translate(0,sq);
  /* the branch itself: the platform */
- rr(x-w/2,y-8,w,17,8);c.fillStyle='#B47A4A';c.fill();c.stroke();
+ rr(x-w/2,y-8,w,17,8);c.fillStyle=p.t==='c'?'#E2C28F':'#B47A4A';c.fill();c.stroke();
+ if(p.t==='c'){c.lineWidth=2.5;c.beginPath();[-.25,.05,.3].forEach(function(u){var bx=x+u*w;c.moveTo(bx-4,y-8);c.lineTo(bx+3,y-2);c.lineTo(bx-3,y+3);c.lineTo(bx+2,y+9);});c.stroke();}
+ if(p.t==='s'){var sy2=p.sq>0?4:0;c.lineWidth=3.5;c.fillStyle='#fff';c.fillRect(x-7,y-20+sy2,14,13-sy2);c.strokeRect(x-7,y-20+sy2,14,13-sy2);c.fillStyle='#EE1160';c.beginPath();c.moveTo(x-30,y-18+sy2);c.quadraticCurveTo(x,y-50+sy2*2,x+30,y-18+sy2);c.closePath();c.fill();c.stroke();c.fillStyle='#fff';c.beginPath();c.arc(x-12,y-27+sy2,3.5,0,TAU);c.arc(x+2,y-33+sy2,4,0,TAU);c.arc(x+14,y-25+sy2,3,0,TAU);c.fill();}
+ c.lineWidth=4;
  c.strokeStyle='rgba(0,0,0,.3)';c.lineWidth=2;c.beginPath();c.moveTo(x-w/2+14,y-1);c.lineTo(x-w/2+14+w*.2,y-1);c.stroke();
  if(p.t==='m'){c.fillStyle='#fff';c.strokeStyle='#000';c.lineWidth=2;[x-w/2+5,x+w/2-5].forEach(function(ax,j){c.beginPath();c.moveTo(ax+(j?-9:9),y+14);c.lineTo(ax+(j?-3:3),y+10);c.lineTo(ax+(j?-3:3),y+18);c.closePath();c.fill();c.stroke();});}
  c.restore();
+}
+function drawCone(h){
+ var y=h.y-st.cam;if(y<-40||y>H+40)return;
+ c.save();c.translate(h.x,y);c.rotate(Math.sin(st.t*.05+h.cx)*.12);c.fillStyle='#9A6A3A';c.strokeStyle='#000';c.lineWidth=3;c.lineJoin='round';c.beginPath();
+ for(var i=0;i<16;i++){var a=i*TAU/16,q2=i%2?14:22;c.lineTo(Math.cos(a)*q2*.86,Math.sin(a)*q2);}c.closePath();c.fill();c.stroke();
+ c.fillStyle='#fff';c.beginPath();c.arc(-5,-3,4,0,TAU);c.arc(5,-3,4,0,TAU);c.fill();c.fillStyle='#000';c.beginPath();c.arc(-5,-2.5,2,0,TAU);c.arc(5,-2.5,2,0,TAU);c.fill();
+ c.lineWidth=2.5;c.beginPath();c.moveTo(-9,-9);c.lineTo(-2,-7);c.moveTo(9,-9);c.lineTo(2,-7);c.stroke();c.beginPath();c.arc(0,9,5,Math.PI+.35,TAU-.35);c.stroke();c.restore();
 }
 function drawGoal(p){
  var y=p.y-st.cam;if(y<-200||y>H+60)return;
@@ -1744,7 +1797,10 @@ function draw(){
  var goal=st.goal;
  st.plats.forEach(function(p){if(p!==goal)drawPlat(p);});
  drawGoal(goal);drawPlat(goal);
- st.stars.forEach(function(s){if(s.got)return;var y=s.y-st.cam+Math.sin(st.t*.07+s.ph)*3;if(y<-30||y>H+30)return;starPath(s.x,y,13,'#FFE600');});
+ st.haz.forEach(drawCone);
+ /* how far up the course Wags is */
+ var pr=clamp((st.y0-st.wy)/(st.y0-st.goal.y),0,1);c.fillStyle='rgba(255,255,255,.55)';c.strokeStyle='#000';c.lineWidth=2.5;rr(W-13,H*.3,7,H*.5,3.5);c.fill();c.stroke();c.fillStyle='#EE1160';c.beginPath();c.arc(W-9.5,H*.8-pr*H*.5,6.5,0,TAU);c.fill();c.stroke();starPath(W-9.5,H*.3-10,8,'#FFE600');
+ st.stars.forEach(function(s){if(s.got||s.dead)return;var y=s.y-st.cam+Math.sin(st.t*.07+s.ph)*3;if(y<-30||y>H+30)return;starPath(s.x,y,13,'#FFE600');});
  var wy=st.wy-st.cam,xs=[st.wx];if(st.wx<60)xs.push(st.wx+W);if(st.wx>W-60)xs.push(st.wx-W);
  xs.forEach(function(x){drawWags(x,wy,st);});
  st.fx.forEach(function(f){c.globalAlpha=clamp(f.l/f.m*1.4,0,1);c.fillStyle=f.c;c.strokeStyle='#000';c.lineWidth=1;c.beginPath();c.arc(f.x,f.y-st.cam,f.z/2,0,TAU);c.fill();});c.globalAlpha=1;
@@ -1755,11 +1811,14 @@ function draw(){
   c.fillStyle='rgba(255,255,255,.3)';rr(10,H*.52,W/2-16,H*.2,18);c.fill();rr(W/2+6,H*.52,W/2-16,H*.2,18);c.fill();
   text('\u25C0',W*.25,H*.52+H*.12,40,'center','#FFE600');text('\u25B6',W*.75,H*.52+H*.12,40,'center','#FFE600');c.globalAlpha=1;}
  else if(st.hint===2){c.globalAlpha=clamp(st.hintT/20,0,1)*clamp((300-st.hintT)/30,0,1);text('Land on the branches!',W/2,H*.3,24,'center','#fff');text('Collect all '+NSTAR+' stars and climb up!',W/2,H*.3+28,24,'center','#fff');c.globalAlpha=1;}
+ if(st.stun>0&&st.state==='play'){c.globalAlpha=clamp(st.stun/20,0,1);text('Watch out!',W/2,H*.3,26,'center','#FFE600');c.globalAlpha=1;}
  if(st.state==='lost'){c.globalAlpha=clamp(st.lostT/15,0,1);text('Oops! Let\u2019s try again',W/2,H*.45,28,'center','#fff');c.globalAlpha=1;}
 }
 /* ---------- DOM: HUD, pause, level complete ---------- */
 function q(s){return root.querySelector(s);}
 function hudUpdate(){var a=q('#sh-lv'),b=q('#sh-sc');if(!a||!st)return;a.textContent=st.n;var v=st.got+'/'+NSTAR;if(b.getAttribute('data-v')!==v){b.setAttribute('data-v',v);b.textContent=v;}}
+var SHH='<svg viewBox="0 0 24 22" aria-hidden="true"><path d="M12 20C4 14 2 10 2 7a5 5 0 0 1 10-1 5 5 0 0 1 10 1c0 3-2 7-10 13z" fill="#EE1160" stroke="#000" stroke-width="2"/></svg>';
+function hudHearts(){var e=q('#sh-hp');if(!e||!st)return;if(!st.maxL){e.hidden=true;return;}e.hidden=false;var h='',i;for(i=0;i<st.maxL;i++)h+=i<st.lives?SHH:SHH.replace('#EE1160','#ddd');e.innerHTML=h;e.setAttribute('aria-label',Math.max(0,st.lives)+' hearts left');}
 function sndLabel(){return S.sfx?'Sound: On':'Sound: Off';}
 function setPause(on){if(!root||!st||st.state==='win'||st.state==='short'||st.state==='lost'||ending)return;paused=on;q('#sh-pv').hidden=!on;if(on){var b=q('#sh-resume');if(b)setTimeout(function(){try{b.focus({preventScroll:true});}catch(e){}},50);}else last=0;}
 function starRow(g){var h='',i;for(i=1;i<=NSTAR;i++)h+=i<=g?STAR:STAR0;return h;}
@@ -1796,7 +1855,7 @@ function startLevel(n){
  if(lvl===1&&!P.tut)st.hint=1;
  var T=TH[st.L.w];q('.sh-wrap').style.background=T.sky[0];
  q('#sh-cv').setAttribute('aria-label','Wags: Sky Jump, level '+lvl+'. Tap the left side of the screen to move Wags left, and the right side to move right.');
- last=0;hudUpdate();
+ last=0;hudUpdate();hudHearts();
 }
 function restart(){SFX.tap();startLevel(lvl);}
 function goLevels(){SFX.tap();stopGame();S.gm='lv';render();}
@@ -1810,7 +1869,12 @@ function handleEvents(){
   if(v==='jump')SFX.jump();
   else if(v==='land'){SFX.land();fxAdd(st.landX,st.landY,['#006B3F','#7CC242'],4,.2);}
   else if(v==='star'){SFX.star();fxAdd(st.sx,st.sy,['#FFE600','#fff'],7,.8);var b=q('#sh-sp');if(b){b.classList.remove('pop');void b.offsetWidth;b.classList.add('pop');}hudUpdate();}
-  else if(v==='fall')SFX.fall();
+  else if(v==='fall'){SFX.fall();hudHearts();}
+  else if(v==='back'){hudHearts();try{speak('Oops! Let us try again!');}catch(x){}}
+  else if(v==='bump'){SFX.fall();fxAdd(st.sx,st.sy,['#9A6A3A','#fff'],6,.3);if(st.t-(st.bumpV||-999)>260){st.bumpV=st.t;try{speak('Watch out for the prickly pine cones!');}catch(x){}}}
+  else if(v==='crack'){SFX.land();fxAdd(st.landX,st.landY,['#E2C28F','#B47A4A'],8,.1);}
+  else if(v==='spring'){SFX.star();fxAdd(st.landX,st.landY-20,['#EE1160','#fff'],6,.9);}
+  else if(v==='moved'){SFX.tap();}
   else if(v==='win'){SFX.win();fxAdd(st.wx,st.wy-60,['#FFE600','#EE1160','#29B0E6','#fff'],14,1.2);tms.push(setTimeout(showWin,1500));}
   else if(v==='short'){SFX.land();tms.push(setTimeout(showShort,900));}
  }
@@ -1835,7 +1899,7 @@ function stop(){if(raf){cancelAnimationFrame(raf);raf=0;}tms.forEach(clearTimeou
 function mount(el){
  stop();root=el;if(!root)return;
  root.innerHTML='<div class="sh-wrap"><canvas id="sh-cv" role="img" aria-label="Wags: Sky Jump"></canvas>'+
- '<div class="sh-hud"><div class="sh-pill"><span>Level</span><b id="sh-lv">1</b></div><div class="sh-pill sh-bestp" id="sh-sp"><span>Stars</span><b id="sh-sc" data-v="">0/'+NSTAR+'</b></div><button class="sh-pause" id="sh-pause" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.5" fill="#000"/><rect x="14" y="5" width="4" height="14" rx="1.5" fill="#000"/></svg></button></div>'+
+ '<div class="sh-hud"><div class="sh-pill"><span>Level</span><b id="sh-lv">1</b></div><div class="sh-pill sh-bestp" id="sh-sp"><span>Stars</span><b id="sh-sc" data-v="">0/'+NSTAR+'</b></div><div class="sh-pill sh-hp" id="sh-hp" hidden></div><button class="sh-pause" id="sh-pause" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.5" fill="#000"/><rect x="14" y="5" width="4" height="14" rx="1.5" fill="#000"/></svg></button></div>'+
  '<div class="sh-veil" id="sh-pv" hidden><div class="sh-modal" role="dialog" aria-label="Paused"><h2>Paused</h2><p class="sh-sub">Wags is taking a breather!</p><button class="sh-btn" id="sh-resume">Keep jumping</button><div class="sh-two"><button class="sh-btn alt" id="sh-rs2">Restart</button><button class="sh-btn alt" id="sh-snd">'+sndLabel()+'</button></div><div class="sh-two"><button class="sh-btn alt" id="sh-lvls">Levels</button><button class="sh-btn alt" id="sh-mini">Mini Games</button></div></div></div>'+
  '<div class="sh-veil" id="sh-go" hidden><div class="sh-modal" role="dialog" aria-label="Level complete"><div class="sh-wm">'+ART.wags(S.wag)+'</div><h2 id="sh-gt">Level complete!</h2><div class="sh-gstars" id="sh-gstars"></div><p id="sh-gc"></p><button class="sh-btn" id="sh-next">Next level</button><div class="sh-two"><button class="sh-btn alt" id="sh-again">Play again</button><button class="sh-btn alt" id="sh-golv">Levels</button></div></div></div></div>';
  cv=q('#sh-cv');c=cv.getContext('2d');
